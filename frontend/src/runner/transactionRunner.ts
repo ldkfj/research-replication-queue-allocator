@@ -39,7 +39,7 @@ export class TransactionRunner {
     readbackPredicate: ReadbackPredicate,
     onProgress?: (record: TransactionRecord) => void,
     pollIntervalMs = 1500,
-    maxAttempts = 40
+    maxAttempts = 160
   ): Promise<TransactionRecord> {
     this.lastPredicate = readbackPredicate;
     this.currentRecord = {
@@ -97,7 +97,7 @@ export class TransactionRunner {
   public async reconcile(
     onProgress?: (record: TransactionRecord) => void,
     pollIntervalMs = 1500,
-    maxAttempts = 10
+    maxAttempts = 40
   ): Promise<TransactionRecord> {
     if (!this.lastHash || !this.lastPredicate) {
       this.update('undetermined', 'No prior transaction to reconcile.', onProgress);
