@@ -9,7 +9,6 @@
 - [Explorer](https://explorer-studio.genlayer.com/address/0xc9b4302f55C98134E10B34F73CF1A34aaFca1720)
 - Live web: `https://research-replication-queue-allocato.vercel.app`
 - Vercel project: `gam9/research-replication-queue-allocator`
-- Verified production deployment: `dpl_BVwzH7u6Ah7qi6wk71xN5ygNjaQn`
 
 The deployed contract and reviewed local source are byte-equal at 38,685 bytes and share the SHA-256 above. Deployment reached `FINALIZED`, validator majority agreed, and consequential executions succeeded with identical state hash. Initial authoritative readback was `get_round_count = 0`.
 
