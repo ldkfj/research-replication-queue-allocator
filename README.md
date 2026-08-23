@@ -4,7 +4,7 @@ Research Replication Queue Allocator turns live publication evidence and a froze
 
 ## Verified links
 
-- Live application: published during the Vercel release step
+- [Live application](https://research-replication-queue-allocato.vercel.app)
 - [Studionet contract](https://explorer-studio.genlayer.com/address/0xc9b4302f55C98134E10B34F73CF1A34aaFca1720)
 - [Deployment transaction](https://explorer-studio.genlayer.com/tx/0xc952d3b97edd87e74d1cf4cf003e85ba9fb119d956cfbafaec2fbbc60b22103d)
 
