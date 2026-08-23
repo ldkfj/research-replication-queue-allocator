@@ -8,7 +8,7 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
 
   beforeEach(() => {
     mockReadClient = {
-      getTransactionReceipt: vi.fn(),
+      getTransaction: vi.fn(),
       readContract: vi.fn(),
     };
     mockWriteClient = {
@@ -23,10 +23,14 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const readbackPredicate = vi.fn().mockResolvedValue(true);
 
     // Sequence: 1. PENDING, 2. ACCEPTED (must keep polling, not finalize!), 3. FINALIZED with execution_result SUCCESS
-    mockReadClient.getTransactionReceipt
-      .mockResolvedValueOnce({ status: 'PENDING' })
-      .mockResolvedValueOnce({ status: 'ACCEPTED' })
-      .mockResolvedValueOnce({ status: 'FINALIZED', execution_result: 'SUCCESS' });
+    mockReadClient.getTransaction
+      .mockResolvedValueOnce({ statusName: 'PENDING' })
+      .mockResolvedValueOnce({ statusName: 'ACCEPTED' })
+      .mockResolvedValueOnce({
+        status: 7,
+        statusName: 'FINALIZED',
+        consensus_data: { leader_receipt: [{ execution_result: 'SUCCESS' }] },
+      });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
     const result = await runner.run(
@@ -42,7 +46,8 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
 
     expect(result.step).toBe('success');
     expect(result.hash).toBe(hash);
-    expect(mockReadClient.getTransactionReceipt).toHaveBeenCalledTimes(3);
+    expect(mockReadClient.getTransaction).toHaveBeenCalledTimes(3);
+    expect(mockReadClient.getTransaction).toHaveBeenLastCalledWith({ hash });
     expect(stepsRecorded).toContain('pending_consensus');
     expect(stepsRecorded).toContain('finalized');
     expect(stepsRecorded).toContain('verifying_readback');
@@ -55,8 +60,8 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const readbackPredicate = vi.fn().mockResolvedValue(true);
 
     // Finalized with missing execution result
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'FINALIZED',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'FINALIZED',
     });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
@@ -79,10 +84,11 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const writeFn = vi.fn().mockResolvedValue(hash);
     const readbackPredicate = vi.fn();
 
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'FINALIZED',
-      execution_result: 'FAILED',
-      error: 'Round is not open',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'FINALIZED',
+      consensus_data: {
+        leader_receipt: [{ execution_result: 'FAILED', error: 'Round is not open' }],
+      },
     });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
@@ -104,8 +110,8 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const writeFn = vi.fn().mockResolvedValue(hash);
     const readbackPredicate = vi.fn();
 
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'UNDETERMINED',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'UNDETERMINED',
     });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
@@ -127,8 +133,8 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const writeFn = vi.fn().mockResolvedValue(hash);
     const readbackPredicate = vi.fn();
 
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'CANCELED',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'CANCELED',
     });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
@@ -147,8 +153,8 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
   it('handles readback mismatch after finalized execution', async () => {
     const hash = '0xmismatch123';
     const writeFn = vi.fn().mockResolvedValue(hash);
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'FINALIZED',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'FINALIZED',
       execution_result: 'SUCCESS',
     });
     const readbackPredicate = vi.fn().mockResolvedValue(false);
@@ -173,7 +179,7 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     const readbackPredicate = vi.fn().mockResolvedValue(true);
 
     // Initial timeout
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({ status: 'PENDING' });
+    mockReadClient.getTransaction.mockResolvedValueOnce({ statusName: 'PENDING' });
 
     const runner = new TransactionRunner(mockReadClient, mockWriteClient);
     const initialResult = await runner.run(
@@ -187,9 +193,9 @@ describe('TransactionRunner Fail-Closed Lifecycle', () => {
     expect(initialResult.step).toBe('timeout');
 
     // On-chain confirms later with FINALIZED + SUCCESS
-    mockReadClient.getTransactionReceipt.mockResolvedValueOnce({
-      status: 'FINALIZED',
-      execution_result: 'SUCCESS',
+    mockReadClient.getTransaction.mockResolvedValueOnce({
+      statusName: 'FINALIZED',
+      consensus_data: { leader_receipt: [{ execution_result: 'SUCCESS' }] },
     });
 
     const reconciled = await runner.reconcile(undefined, 10, 2);

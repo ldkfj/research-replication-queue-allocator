@@ -151,16 +151,30 @@ export class TransactionRunner {
     while (attempts < maxAttempts) {
       attempts++;
       try {
-        const receipt = await this.readClient.getTransactionReceipt(hash);
+        // genlayer-js exposes GenLayer consensus data through getTransaction.
+        // The inherited EVM getTransactionReceipt API does not accept a bare
+        // hash and cannot describe Studionet's FINALIZED/GenVM result lifecycle.
+        const receipt = await this.readClient.getTransaction({ hash });
         if (receipt) {
-          const rawStatus = receipt.status;
-          const statusStr = typeof rawStatus === 'string' ? rawStatus.toUpperCase() : '';
+          const rawStatus = receipt.statusName ?? receipt.status_name ?? receipt.status;
+          const statusStr =
+            typeof rawStatus === 'string'
+              ? rawStatus.toUpperCase()
+              : rawStatus === 7
+                ? 'FINALIZED'
+                : '';
 
           if (statusStr === 'FINALIZED') {
             // Check explicit execution result
+            const leaderReceipts = receipt.consensus_data?.leader_receipt;
+            const leaderReceipt = Array.isArray(leaderReceipts)
+              ? leaderReceipts[0]
+              : leaderReceipts;
             const execResult = (
+              receipt.txExecutionResultName ||
+              receipt.tx_execution_result_name ||
               receipt.execution_result ||
-              receipt.result ||
+              leaderReceipt?.execution_result ||
               (receipt.status_code === 'SUCCESS' ? 'SUCCESS' : '')
             )?.toString().toUpperCase();
 
@@ -168,7 +182,12 @@ export class TransactionRunner {
               this.update('finalized', null, onProgress);
               return { ...this.currentRecord };
             } else if (execResult === 'FAILED' || execResult === 'ERROR') {
-              const errDetails = receipt.error || receipt.error_message || 'Transaction execution reverted on-chain';
+              const errDetails =
+                receipt.error ||
+                receipt.error_message ||
+                leaderReceipt?.error ||
+                leaderReceipt?.genvm_result?.error_description ||
+                'Transaction execution reverted on-chain';
               this.update('execution_error', `Execution failed: ${errDetails}`, onProgress);
               return { ...this.currentRecord };
             } else {
